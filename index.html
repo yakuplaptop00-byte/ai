@@ -2,64 +2,165 @@
 <html lang="tr">
 <head>
   <meta charset="utf-8" />
-  <title>CHATGPT</title>
+  <title>Yapay Zeka Sohbet Alanı</title>
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
   <style>
-    body{margin:0;font-family:sans-serif;background:#0f1724;color:#fff;display:flex;justify-content:center;align-items:center;height:100vh}
-    .chat{width:600px;height:80vh;background:#1e293b;border-radius:10px;display:flex;flex-direction:column;overflow:hidden}
-    .messages{flex:1;padding:10px;overflow-y:auto}
-    .msg{margin:6px 0;padding:8px 12px;border-radius:8px;max-width:70%}
-    .user{background:#7c3aed;margin-left:auto}
-    .bot{background:#334155}
-    .input{display:flex;border-top:1px solid #475569}
-    input{flex:1;padding:10px;border:0;outline:none;background:#0f172a;color:#fff}
-    button{background:#7c3aed;color:#fff;border:0;padding:10px 16px;cursor:pointer}
+    :root{
+      --bg:#0f1724;
+      --card:#1e293b;
+      --accent-start:#7c3aed;
+      --accent-end:#5b21b6;
+      --muted:#9aa7b8;
+      --bot-bg:#0b1220;
+    }
+    *{box-sizing:border-box}
+    body{margin:0;font-family:Inter,system-ui,Arial,Helvetica,sans-serif;background:var(--bg);color:#fff;display:flex;justify-content:center;align-items:center;min-height:100vh;padding:16px}
+    .chat{width:100%;max-width:840px;height:86vh;background:var(--card);border-radius:12px;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 12px 40px rgba(2,6,23,.6)}
+    header{padding:14px 16px;border-bottom:1px solid rgba(255,255,255,.03);display:flex;align-items:center;gap:12px}
+    header h1{margin:0;font-size:16px;font-weight:600}
+    .status{margin-left:auto;font-size:13px;color:var(--muted)}
+    .messages{flex:1;padding:14px;overflow:auto;display:flex;flex-direction:column;gap:10px;background:linear-gradient(180deg, rgba(255,255,255,0.01), transparent)}
+    .msg{max-width:78%;padding:12px 14px;border-radius:12px;word-wrap:break-word;white-space:pre-wrap}
+    .user{align-self:flex-end;background:linear-gradient(90deg,var(--accent-start),var(--accent-end));color:#fff}
+    .bot{align-self:flex-start;background:var(--bot-bg);color:var(--muted);border:1px solid rgba(255,255,255,0.02)}
+    .input{display:flex;padding:12px;border-top:1px solid rgba(255,255,255,0.03);gap:8px;align-items:center;background:linear-gradient(180deg,transparent,rgba(255,255,255,0.01))}
+    input[type="text"]{flex:1;padding:12px;border-radius:10px;border:1px solid rgba(255,255,255,0.04);background:transparent;color:inherit;outline:none;font-size:15px}
+    button{background:linear-gradient(90deg,var(--accent-start),var(--accent-end));color:white;border:0;padding:10px 14px;border-radius:10px;cursor:pointer;font-weight:600}
+    .meta-row{display:flex;align-items:center;gap:8px;padding:8px 14px;border-top:1px solid rgba(255,255,255,0.01)}
+    .meta{font-size:13px;color:var(--muted)}
+    @media (max-width:640px){
+      .chat{height:92vh;border-radius:10px}
+      header h1{font-size:15px}
+      .msg{max-width:86%;padding:10px}
+      input[type="text"]{font-size:14px;padding:10px}
+      button{padding:9px 12px}
+    }
+    @media (max-width:420px){
+      .chat{padding:0}
+      header{padding:10px}
+      .messages{padding:10px;gap:8px}
+      .input{padding:8px}
+      .meta-row{padding:6px 10px}
+    }
   </style>
 </head>
 <body>
-  <div class="chat">
-    <div id="messages" class="messages"></div>
+  <div class="chat" role="application" aria-label="AI Chat">
+    <header>
+      <h1>Yapay Zeka Sohbet Alanı</h1>
+      <div class="status" id="key-status">Key: 1 / 4</div>
+    </header>
+
+    <main class="messages" id="messages" aria-live="polite"></main>
+
     <div class="input">
-      <input id="text" type="text" placeholder="Bir şey yaz..." />
-      <button onclick="send()">Gönder</button>
+      <input id="text" type="text" placeholder="Bir şey yaz..." aria-label="Mesaj girin" />
+      <button id="sendBtn" aria-label="Gönder">Gönder</button>
     </div>
+
+    <div class="meta-row"><span class="meta" id="info">Yapay Zeka Hazır</span></div>
   </div>
 
 <script>
-const API_KEY = "AIzaSyBGlYWeMV4I-jYOPtGKQQ7XKxy_TODTGII";
 const API_URL = "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent";
+const API_KEYS = [
+  "AIzaSyBGlYWeMV4I-jYOPtGKQQ7XKxy_TODTGII",
+  "AIzaSyDu63HM-53zpjqArEPQ5oL0qijb6m7HQwY",
+  "AIzaSyBpWkNQLY3mTknCkNH8J_l8iaVib97z9tA",
+  "AIzaSyBRw6qrK5y0rNoZEJfG5oiDD-6fdCacoPo"
+];
+let currentKeyIndex = 0;
+const messagesEl = document.getElementById('messages');
+const keyStatusEl = document.getElementById('key-status');
+const infoEl = document.getElementById('info');
+const sendBtn = document.getElementById('sendBtn');
+const inputEl = document.getElementById('text');
 
-function addMsg(text, who="bot") {
-  const div = document.createElement("div");
-  div.className = "msg " + who;
-  div.innerText = text;
-  document.getElementById("messages").appendChild(div);
-  document.getElementById("messages").scrollTop = document.getElementById("messages").scrollHeight;
+function updateKeyStatus(){ keyStatusEl.textContent = `Key: ${currentKeyIndex+1} / ${API_KEYS.length}`; }
+
+function addMsg(text, who='bot'){
+  const d = document.createElement('div');
+  d.className = 'msg ' + who;
+  d.innerText = text;
+  messagesEl.appendChild(d);
+  messagesEl.scrollTop = messagesEl.scrollHeight;
+  return d;
 }
 
-async function send() {
-  const input = document.getElementById("text");
-  const userText = input.value.trim();
-  if (!userText) return;
-  addMsg(userText, "user");
-  input.value = "";
+function sleep(ms){ return new Promise(r=>setTimeout(r,ms)); }
 
-  addMsg("... düşünülüyor", "bot");
+async function callApiWithKey(prompt, key){
+  const url = API_URL + '?key=' + encodeURIComponent(key);
+  const body = { contents: [{ parts: [{ text: prompt }] }] };
+  const res = await fetch(url, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body)
+  });
+  return res;
+}
 
-  try {
-    const res = await fetch(API_URL+"?key="+API_KEY, {
-      method: "POST",
-      headers: {"Content-Type":"application/json"},
-      body: JSON.stringify({
-        contents: [{ parts: [{ text: userText }] }]
-      })
-    });
-    const data = await res.json();
-    document.querySelector(".bot:last-child").innerText =
-      data?.candidates?.[0]?.content?.parts?.[0]?.text || "cevap yok";
-  } catch(err) {
-    document.querySelector(".bot:last-child").innerText = "hata: "+err.message;
+async function generateWithFallback(prompt, maxRetriesPerKey = 1){
+  const startIndex = currentKeyIndex;
+  for (let k = 0; k < API_KEYS.length; k++){
+    const idx = (startIndex + k) % API_KEYS.length;
+    currentKeyIndex = idx;
+    updateKeyStatus();
+    const key = API_KEYS[idx];
+
+    for (let attempt = 0; attempt < Math.max(1, maxRetriesPerKey); attempt++){
+      try{
+        infoEl.textContent = `Deneme: key ${idx+1}, deneme ${attempt+1}`;
+        const res = await callApiWithKey(prompt, key);
+        const retryAfter = res.headers.get('Retry-After');
+        if (res.status === 429){
+          const waitMs = retryAfter ? parseInt(retryAfter,10) * 1000 : 0;
+          if (waitMs > 0) await sleep(Math.min(waitMs, 5000));
+          break;
+        }
+        if (res.status >= 500) break;
+        if (!res.ok){
+          break;
+        }
+        const data = await res.json();
+        const reply =
+          data?.candidates?.[0]?.content?.parts?.[0]?.text ||
+          data?.candidates?.[0]?.output ||
+          (typeof data === 'string' ? data : JSON.stringify(data).slice(0,2000));
+        return { success: true, reply, usedKeyIndex: idx };
+      } catch (err){
+        await sleep(300);
+        break;
+      }
+    }
+  }
+  return { success: false, error: 'Tüm API keyleri denendi, cevap alınamadı.' };
+}
+
+async function send(){
+  const prompt = inputEl.value.trim();
+  if (!prompt) return;
+  addMsg(prompt, 'user');
+  inputEl.value = '';
+  const loadingEl = addMsg('... düşünüyor', 'bot');
+  infoEl.textContent = 'İstek gönderiliyor...';
+  const result = await generateWithFallback(prompt, 1);
+  if (result.success){
+    loadingEl.innerText = result.reply;
+    infoEl.textContent = `Başarılı (key ${result.usedKeyIndex+1})`;
+    currentKeyIndex = (result.usedKeyIndex + 1) % API_KEYS.length;
+    updateKeyStatus();
+  } else {
+    loadingEl.innerText = 'Hata: ' + result.error;
+    infoEl.textContent = 'Tüm keyler başarısız oldu';
   }
 }
+
+sendBtn.addEventListener('click', send);
+inputEl.addEventListener('keydown', (e) => { if (e.key === 'Enter') send(); });
+
+updateKeyStatus();
+addMsg('Merhaba! Sana yardım etmek için buradayım.', 'bot');
 </script>
 </body>
 </html>
