@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8" />
+  <title>CHATGPT</title>
+  <style>
+    body{margin:0;font-family:sans-serif;background:#0f1724;color:#fff;display:flex;justify-content:center;align-items:center;height:100vh}
+    .chat{width:600px;height:80vh;background:#1e293b;border-radius:10px;display:flex;flex-direction:column;overflow:hidden}
+    .messages{flex:1;padding:10px;overflow-y:auto}
+    .msg{margin:6px 0;padding:8px 12px;border-radius:8px;max-width:70%}
+    .user{background:#7c3aed;margin-left:auto}
+    .bot{background:#334155}
+    .input{display:flex;border-top:1px solid #475569}
+    input{flex:1;padding:10px;border:0;outline:none;background:#0f172a;color:#fff}
+    button{background:#7c3aed;color:#fff;border:0;padding:10px 16px;cursor:pointer}
+  </style>
+</head>
+<body>
+  <div class="chat">
+    <div id="messages" class="messages"></div>
+    <div class="input">
+      <input id="text" type="text" placeholder="Bir şey yaz..." />
+      <button onclick="send()">Gönder</button>
+    </div>
+  </div>
+
+<script>
+const API_KEY = "AIzaSyBGlYWeMV4I-jYOPtGKQQ7XKxy_TODTGII";
+const API_URL = "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent";
+
+function addMsg(text, who="bot") {
+  const div = document.createElement("div");
+  div.className = "msg " + who;
+  div.innerText = text;
+  document.getElementById("messages").appendChild(div);
+  document.getElementById("messages").scrollTop = document.getElementById("messages").scrollHeight;
+}
+
+async function send() {
+  const input = document.getElementById("text");
+  const userText = input.value.trim();
+  if (!userText) return;
+  addMsg(userText, "user");
+  input.value = "";
+
+  addMsg("... düşünülüyor", "bot");
+
+  try {
+    const res = await fetch(API_URL+"?key="+API_KEY, {
+      method: "POST",
+      headers: {"Content-Type":"application/json"},
+      body: JSON.stringify({
+        contents: [{ parts: [{ text: userText }] }]
+      })
+    });
+    const data = await res.json();
+    document.querySelector(".bot:last-child").innerText =
+      data?.candidates?.[0]?.content?.parts?.[0]?.text || "cevap yok";
+  } catch(err) {
+    document.querySelector(".bot:last-child").innerText = "hata: "+err.message;
+  }
+}
+</script>
+</body>
+</html>
